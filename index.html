@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คำนวณวางแผนการเบิกกระดาษในหน่วยงาน</title>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f8f9fa; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #0056b3; margin-bottom: 30px; font-weight: bold; }
+        
+        .setup-section { background: #f1f8ff; padding: 20px; border-radius: 12px; margin-bottom: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; border: 1px solid #cce5ff; }
+        label { display: block; font-weight: bold; margin-bottom: 10px; color: #495057; }
+        input[type="number"], select { width: 100%; padding: 12px; border: 2px solid #ced4da; border-radius: 8px; font-size: 16px; box-sizing: border-box; outline: none; transition: 0.3s; }
+        input[type="number"]:focus { border-color: #0056b3; }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { background-color: #e9ecef; color: #495057; padding: 15px; text-align: left; border-bottom: 3px solid #dee2e6; }
+        td { padding: 12px; border-bottom: 1px solid #dee2e6; vertical-align: middle; }
+        
+        .form-name { font-weight: 500; color: #212529; }
+        .input-integer { width: 100px; text-align: center; font-weight: bold; }
+        
+        .btn-delete { background: #fff1f0; color: #f5222d; border: 1px solid #ffa39e; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .btn-delete:hover { background: #f5222d; color: white; }
+        .btn-add { background: #ffffff; color: #1890ff; border: 2px dashed #1890ff; width: 100%; padding: 12px; margin-top: 20px; cursor: pointer; border-radius: 8px; font-weight: bold; font-size: 16px; }
+        .btn-add:hover { background: #e6f7ff; }
+
+        .summary-box { margin-top: 40px; padding: 30px; background: linear-gradient(135deg, #0056b3 0%, #003d7a 100%); color: white; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 5px 15px rgba(0,86,179,0.3); }
+        .summary-label { font-size: 20px; opacity: 0.9; }
+        .summary-value { font-size: 48px; font-weight: bold; }
+        .ream-info { font-size: 18px; margin-top: 5px; opacity: 0.8; }
+
+        @media (max-width: 600px) {
+            .setup-section { grid-template-columns: 1fr; }
+            .summary-box { flex-direction: column; text-align: center; gap: 20px; }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="container">
+    <h1>📄 คำนวณวางแผนการเบิกกระดาษในหน่วยงาน</h1>
+
+    <div class="setup-section">
+        <div>
+            <label>🛏️ จำนวนเตียงผู้ป่วยปัจจุบัน</label>
+            <input type="number" id="bedInput" value="18" min="0" oninput="doCalculate()">
+        </div>
+        <div>
+            <label>📅 ช่วงเวลาที่ต้องการเบิก</label>
+            <select id="periodSelect" onchange="doCalculate()">
+                <option value="1">1 วัน</option>
+                <option value="2">2 วัน</option>
+                <option value="3">3 วัน</option>
+                <option value="4">4 วัน</option>
+                <option value="5">5 วัน</option>
+                <option value="7">7 วัน</option>
+                <option value="7">1 สัปดาห์</option>
+                <option value="14">2 สัปดาห์</option>
+                <option value="30" selected>1 เดือน (30 วัน)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table>
+            <thead>
+                <tr>
+                    <th>รายการเอกสาร (Nursing Form)</th>
+                    <th style="text-align:center;">จำนวนที่ใช้ (หน้า/คน/วัน)</th>
+                    <th style="text-align:center;">จัดการ</th>
+                </tr>
+            </thead>
+            <tbody id="formList">
+                </tbody>
+        </table>
+    </div>
+
+    <button class="btn-add" onclick="addNewItem()">+ เพิ่มแบบฟอร์มใหม่</button>
+
+    <div class="summary-box">
+        <div>
+            <div class="summary-label">สรุปจำนวนกระดาษที่ต้องเบิก</div>
+            <div id="reamDisplay" class="ream-info">ประมาณ 0.00 รีม (500 หน้า/รีม)</div>
+        </div>
+        <div id="totalDisplay" class="summary-value">0 หน้า</div>
+    </div>
+</div>
+
+<script>
+    // ข้อมูลเริ่มต้น 18 รายการ 
+    const initialDocs = [
+        "Braden Ped", "Braden Adult", "Fall Ped", "Fall Adult", 
+        "11 Pattern Ped", "11 Pattern adult", "D/C Planning Informaton", 
+        "D/C Teaching", "D/C Summary", "VTE", 
+        "คัดกรองภาวะโภชนาการ (Adult)", "Strongkids", "NAF", 
+        "WHAPOM Ped", "WHAPOM Adult", "CAUTI Bundle", 
+        "CVADs insert checklist", "CLABSI Bundle"
+    ];
+
+    // สร้างข้อมูลตั้งต้นให้ rate เป็น 0 ทุกรายการ
+    let docData = initialDocs.map(name => ({ name: name, rate: 0 }));
+
+    function drawTable() {
+        const list = document.getElementById('formList');
+        list.innerHTML = '';
+        docData.forEach((item, i) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input type="text" value="${item.name}" oninput="docData[${i}].name=this.value" style="border:none; width:100%; font-size:16px;" class="form-name"></td>
+                <td style="text-align:center;"><input type="number" class="input-integer" value="${item.rate}" min="0" step="1" oninput="updateItemRate(${i}, this.value)"></td>
+                <td style="text-align:center;"><button class="btn-delete" onclick="removeItem(${i})">ลบ</button></td>
+            `;
+            list.appendChild(tr);
+        });
+        doCalculate();
+    }
+
+    function updateItemRate(index, val) {
+        // บังคับให้เป็นจำนวนเต็มเสมอ
+        docData[index].rate = Math.floor(parseInt(val)) || 0;
+        doCalculate();
+    }
+
+    function removeItem(index) {
+        docData.splice(index, 1);
+        drawTable();
+    }
+
+    function addNewItem() {
+        docData.push({ name: "", rate: 0 });
+        drawTable();
+    }
+
+    function doCalculate() {
+        const beds = parseInt(document.getElementById('bedInput').value) || 0;
+        const days = parseInt(document.getElementById('periodSelect').value) || 1;
+        let grandTotal = 0;
+
+        docData.forEach(doc => {
+            grandTotal += (doc.rate * beds * days);
+        });
+
+        const finalSheets = Math.ceil(grandTotal);
+        const finalReams = (finalSheets / 500).toFixed(2);
+
+        document.getElementById('totalDisplay').innerText = finalSheets.toLocaleString() + ' หน้า';
+        document.getElementById('reamDisplay').innerText = `ประมาณ ${finalReams} รีม (รีมละ 500 หน้า)`;
+    }
+
+    // เริ่มการทำงานครั้งแรก
+    drawTable();
+</script>
+
+</body>
+</html>
